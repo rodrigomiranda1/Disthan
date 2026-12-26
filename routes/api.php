@@ -1,0 +1,24 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\StockCountController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order');
+
+    Route::get('/products', [ProductController::class, 'index']);
+
+    Route::get('/counts', [StockCountController::class, 'index']);
+    Route::post('/counts', [StockCountController::class, 'store']);
+    Route::get('/counts/{count}/items', [StockCountController::class, 'items'])->whereNumber('count');
+    Route::put('/counts/{count}/items/{item}', [StockCountController::class, 'update'])->whereNumber(['count', 'item']);
+    Route::post('/counts/{count}/finish', [StockCountController::class, 'finish'])->whereNumber('count');
+});
