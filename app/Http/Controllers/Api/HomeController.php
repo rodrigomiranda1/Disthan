@@ -19,14 +19,14 @@ class HomeController extends Controller
 
         $alerts = collect(Product::where('activo', true)
             ->where(fn ($q) => $q->where('stock', '<=', 0)->orWhereColumn('stock', '<=', 'stock_minimo'))
-            ->get(['nombre', 'stock'])
-            ->map(fn ($p) => ['nombre' => $p->nombre, 'stock' => (float) $p->stock]));
+            ->get(['id', 'nombre', 'stock'])
+            ->map(fn ($p) => ['clave' => "producto:{$p->id}", 'nombre' => $p->nombre, 'stock' => (float) $p->stock]));
 
-        foreach (SupplyController::TYPES as $model) {
+        foreach (SupplyController::TYPES as $type => $model) {
             $alerts = $alerts->concat($model::where('activo', true)
                 ->where(fn ($q) => $q->where('stock_actual', '<=', 0)->orWhereColumn('stock_actual', '<=', 'stock_minimo'))
-                ->get(['nombre', 'stock_actual'])
-                ->map(fn ($s) => ['nombre' => $s->nombre, 'stock' => (float) $s->stock_actual]));
+                ->get(['id', 'nombre', 'stock_actual'])
+                ->map(fn ($s) => ['clave' => "{$type}:{$s->id}", 'nombre' => $s->nombre, 'stock' => (float) $s->stock_actual]));
         }
 
         return [
@@ -38,6 +38,9 @@ class HomeController extends Controller
             ],
             'pedidos_activos' => Order::where('estado', '!=', 'COMPLETO')->count(),
             'total_alertas' => $alerts->count(),
+            // Permiten a la app distinguir lo nuevo de lo ya visto.
+            'claves_alertas' => $alerts->pluck('clave')->values(),
+            'ultimo_pedido' => (int) Order::max('id'),
             'alertas' => $alerts->sortBy('stock')->take(4)->values(),
             'entregas' => Order::with('client')
                 ->whereDate('fecha_entrega', '>=', $from)
