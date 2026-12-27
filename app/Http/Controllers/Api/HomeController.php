@@ -30,6 +30,12 @@ class HomeController extends Controller
         }
 
         return [
+            'workday' => [
+                'server_time' => Carbon::now(config('jornada.timezone', 'America/Lima'))->format('Y-m-d\\TH:i:s.vP'),
+                'timezone' => config('jornada.timezone', 'America/Lima'),
+                'start_time' => config('jornada.inicio', '07:00'),
+                'end_time' => config('jornada.fin', '17:00'),
+            ],
             'pedidos_activos' => Order::where('estado', '!=', 'COMPLETO')->count(),
             'total_alertas' => $alerts->count(),
             'alertas' => $alerts->sortBy('stock')->take(4)->values(),
