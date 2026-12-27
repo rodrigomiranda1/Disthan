@@ -35,6 +35,8 @@ class HomeController extends Controller
                 'timezone' => config('jornada.timezone', 'America/Lima'),
                 'start_time' => config('jornada.inicio', '07:00'),
                 'end_time' => config('jornada.fin', '17:00'),
+                'breakfast_time' => config('jornada.desayuno', '08:00'),
+                'lunch_time' => config('jornada.almuerzo', '13:00'),
             ],
             'pedidos_activos' => Order::where('estado', '!=', 'COMPLETO')->count(),
             'total_alertas' => $alerts->count(),
