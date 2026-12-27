@@ -1,15 +1,22 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\StockCountController;
+use App\Http\Controllers\Api\SupplyController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
+
+    Route::get('/home', [HomeController::class, 'index']);
+    Route::get('/categories', [ProductController::class, 'categories']);
+    Route::get('/supplies/{type}', [SupplyController::class, 'index'])
+        ->whereIn('type', array_keys(SupplyController::TYPES));
 
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order');

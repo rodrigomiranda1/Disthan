@@ -4,16 +4,23 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
-    /** Órdenes activas: mismo criterio que la vista /mobile de la web. */
-    public function index()
+    /** filtro: TODOS, ACTIVOS, PARCIAL, INCOMPLETO o COMPLETO. */
+    public function index(Request $request)
     {
+        $filter = strtoupper((string) $request->query('filtro', 'ACTIVOS'));
+        $search = trim((string) $request->query('search', ''));
+
         return Order::with('client')
             ->withCount('details')
-            ->whereNotIn(DB::raw("UPPER(TRIM(COALESCE(estado, '')))"), ['COMPLETO', 'CANCELADO'])
+            ->when($filter === 'ACTIVOS', fn ($q) => $q->where('estado', '!=', 'COMPLETO'))
+            ->when(in_array($filter, ['PARCIAL', 'INCOMPLETO', 'COMPLETO'], true), fn ($q) => $q->where('estado', $filter))
+            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
+                ->whereLike('numero_orden', "%{$search}%")
+                ->orWhereHas('client', fn ($c) => $c->whereLike('razon_social', "%{$search}%"))))
             ->orderByDesc('fecha_pedido')
             ->orderByDesc('id')
             ->paginate(20)
@@ -45,6 +52,7 @@ class OrderController extends Controller
             'estado' => $o->estado,
             'fecha_entrega' => $o->fecha_entrega,
             'productos' => (int) $o->details_count,
+            'total' => (float) $o->total,
         ];
     }
 }

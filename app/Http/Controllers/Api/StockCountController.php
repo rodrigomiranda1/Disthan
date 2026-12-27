@@ -60,8 +60,8 @@ class StockCountController extends Controller
         return StockCountDetail::with('product')
             ->where('stock_count_id', $count->id)
             ->when($search !== '', fn ($query) => $query->whereHas('product', fn ($p) => $p->where(function ($q) use ($search) {
-                $q->where('nombre', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%")
+                $q->whereLike('nombre', "%{$search}%")
+                    ->orWhereLike('sku', "%{$search}%")
                     ->orWhere('barcode', $search)
                     ->orWhere('box_barcode', $search);
             })))
