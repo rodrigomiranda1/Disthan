@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\HistoryController;
 use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\StockCountController;
+use App\Http\Controllers\Api\SupermarketController;
 use App\Http\Controllers\Api\SupplyController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +19,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/categories', [ProductController::class, 'categories']);
     Route::get('/supplies/{type}', [SupplyController::class, 'index'])
         ->whereIn('type', array_keys(SupplyController::TYPES));
+
+    Route::get('/history', [HistoryController::class, 'index']);
+    Route::get('/history/types', [HistoryController::class, 'types']);
+    Route::get('/supermarkets', [SupermarketController::class, 'index']);
+    Route::get('/supermarkets/{client}/orders', [SupermarketController::class, 'orders'])->whereNumber('client');
 
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order');

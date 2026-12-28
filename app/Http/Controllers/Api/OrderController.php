@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
+    use OrderSummary;
+
     /** filtro: TODOS, ACTIVOS, PARCIAL, INCOMPLETO o COMPLETO. */
     public function index(Request $request)
     {
@@ -15,7 +17,7 @@ class OrderController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         return Order::with('client')
-            ->withCount('details')
+            ->withCount($this->progressCounts())
             ->when($filter === 'ACTIVOS', fn ($q) => $q->where('estado', '!=', 'COMPLETO'))
             ->when(in_array($filter, ['PARCIAL', 'INCOMPLETO', 'COMPLETO'], true), fn ($q) => $q->where('estado', $filter))
             ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
@@ -29,7 +31,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load(['client', 'details.product'])->loadCount('details');
+        $order->load(['client', 'details.product'])->loadCount($this->progressCounts());
 
         return $this->summary($order) + [
             'items' => $order->details->map(fn ($d) => [
@@ -38,21 +40,9 @@ class OrderController extends Controller
                 'nombre' => $d->product?->nombre,
                 'solicitada' => (float) $d->cantidad_solicitada,
                 'preparada' => (float) $d->cantidad_preparada,
+                'despachada' => (float) $d->cantidad_despachada,
+                'estado' => $d->estado_item,
             ])->values(),
-        ];
-    }
-
-    private function summary(Order $o): array
-    {
-        return [
-            'id' => $o->id,
-            'numero' => $o->numero_orden,
-            'cliente' => $o->client?->razon_social,
-            'tipo' => $o->tipo_orden,
-            'estado' => $o->estado,
-            'fecha_entrega' => $o->fecha_entrega,
-            'productos' => (int) $o->details_count,
-            'total' => (float) $o->total,
         ];
     }
 }
