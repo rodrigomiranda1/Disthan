@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\HistoryController;
 use App\Http\Controllers\Api\HomeController;
+use App\Http\Controllers\Api\ProductionController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\StockCountController;
@@ -24,6 +25,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/history/types', [HistoryController::class, 'types']);
     Route::get('/supermarkets', [SupermarketController::class, 'index']);
     Route::get('/supermarkets/{client}/orders', [SupermarketController::class, 'orders'])->whereNumber('client');
+
+    Route::get('/production/summary', [ProductionController::class, 'summary']);
+    Route::get('/production/products', [ProductionController::class, 'products']);
+    Route::get('/production/products/{product}', [ProductionController::class, 'history'])->whereNumber('product');
+    Route::get('/production/calendar', [ProductionController::class, 'calendar']);
+    Route::get('/production/options', [ProductionController::class, 'options']);
+    Route::post('/production', [ProductionController::class, 'store']);
 
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order');
