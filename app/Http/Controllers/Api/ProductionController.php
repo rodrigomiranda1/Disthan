@@ -9,6 +9,7 @@ use App\Models\RawMaterial;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /** "Producción directa" de la web (tabla production_orders). */
 class ProductionController extends Controller
@@ -115,6 +116,8 @@ class ProductionController extends Controller
                 'id' => $m->id,
                 'nombre' => $m->name,
                 'detalle' => trim('Stock: ' . (float) $m->stock . ' ' . $m->unit),
+                'stock' => (float) $m->stock,
+                'unidad' => $m->unit,
             ]),
         ];
     }
@@ -130,13 +133,81 @@ class ProductionController extends Controller
             'observation' => 'nullable|string|max:1000',
         ]);
 
-        $order = DB::transaction(fn () => ProductionOrder::create($data + [
-            'number' => 'OP' . str_pad(ProductionOrder::max('id') + 1, 6, '0', STR_PAD_LEFT),
-            'user_id' => $request->user()->id,
-            'status' => self::RUNNING,
-        ]));
+        $order = DB::transaction(function () use ($data, $request) {
+            $material = RawMaterial::whereKey($data['raw_material_id'])->lockForUpdate()->firstOrFail();
+
+            $this->ensureStock($material, (float) $data['consumed_quantity'], 'registrar');
+
+            return ProductionOrder::create($data + [
+                'number' => 'OP' . str_pad(ProductionOrder::max('id') + 1, 6, '0', STR_PAD_LEFT),
+                'user_id' => $request->user()->id,
+                'status' => self::RUNNING,
+            ]);
+        });
 
         return response()->json($this->order($order->load(['product', 'rawMaterial'])), 201);
+    }
+
+    /**
+     * Finaliza una orden "En producción" igual que ProductionOrderController@finish:
+     * descuenta materia prima, suma producto terminado y registra fecha_produccion.
+     */
+    public function finish(ProductionOrder $order)
+    {
+        $finished = DB::transaction(function () use ($order) {
+            $locked = ProductionOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === self::DONE) {
+                throw ValidationException::withMessages([
+                    'order' => 'La producción ya fue finalizada.',
+                ]);
+            }
+
+            $material = RawMaterial::whereKey($locked->raw_material_id)->lockForUpdate()->first();
+            $product = Product::whereKey($locked->product_id)->lockForUpdate()->first();
+
+            if (!$material || !$product) {
+                throw ValidationException::withMessages([
+                    'order' => 'No se encontró la materia prima o el producto de esta producción.',
+                ]);
+            }
+
+            $consumed = (float) $locked->consumed_quantity;
+            $this->ensureStock($material, $consumed, 'finalizar');
+
+            // Descontar materia prima y recalcular su estado (misma regla que la web).
+            $material->stock = (float) $material->stock - $consumed;
+            $material->status = $material->stock <= 0
+                ? 'AGOTADO'
+                : ((float) $material->stock <= (float) $material->minimum_stock ? 'STOCK_BAJO' : 'DISPONIBLE');
+            $material->save();
+
+            // Sumar producto terminado.
+            $product->stock = (float) $product->stock + (float) $locked->produced_quantity;
+            $product->save();
+
+            $now = now();
+            $locked->status = self::DONE;
+            $locked->fecha_produccion = $now;
+            $locked->finished_at = $now;
+            $locked->supplies_eligible_at = $now;
+            $locked->save();
+
+            return $locked->load(['product', 'rawMaterial']);
+        });
+
+        return response()->json($this->order($finished));
+    }
+
+    private function ensureStock(RawMaterial $material, float $required, string $action): void
+    {
+        $available = (float) $material->stock;
+
+        if ($available <= 0 || $available < $required) {
+            throw ValidationException::withMessages([
+                'consumed_quantity' => "Stock insuficiente: no hay materia prima suficiente para {$action} esta producción",
+            ]);
+        }
     }
 
     /** El campo peso de la ficha; 0 significa que no se llenó. */

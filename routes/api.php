@@ -32,6 +32,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/production/calendar', [ProductionController::class, 'calendar']);
     Route::get('/production/options', [ProductionController::class, 'options']);
     Route::post('/production', [ProductionController::class, 'store']);
+    Route::post('/production/{order}/finish', [ProductionController::class, 'finish'])->whereNumber('order');
 
     Route::get('/orders', [OrderController::class, 'index']);
     Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order');
